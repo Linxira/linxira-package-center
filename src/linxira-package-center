@@ -46,10 +46,10 @@ PACKAGE_ID = re.compile(r"^[a-z0-9@._+-]+$")
 APP_ROLE = Qt.ItemDataRole.UserRole
 CATEGORY_ROLE = Qt.ItemDataRole.UserRole + 1
 APP_VERSION = "0.2.5"
-HOMEPAGE_URL = "https://linxira-os.github.io/"
+HOMEPAGE_URL = "https://linxira.github.io/"
 REPOSITORY_URL = "https://github.com/Linxira-OS/linxira-package-center"
 ISSUES_URL = f"{REPOSITORY_URL}/issues"
-DOCUMENTATION_URL = "https://linxira-os.github.io/linxira-wiki/"
+DOCUMENTATION_URL = "https://linxira.github.io/linxira-wiki/"
 
 
 # ---- Linxira 视觉基准（与 linxira-welcome/src/linxira-welcome 同源，两边同步改）------
