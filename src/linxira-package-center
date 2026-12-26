@@ -47,7 +47,7 @@ APP_ROLE = Qt.ItemDataRole.UserRole
 CATEGORY_ROLE = Qt.ItemDataRole.UserRole + 1
 APP_VERSION = "0.2.5"
 HOMEPAGE_URL = "https://linxira.github.io/"
-REPOSITORY_URL = "https://github.com/Linxira-OS/linxira-package-center"
+REPOSITORY_URL = "https://github.com/Linxira/linxira-package-center"
 ISSUES_URL = f"{REPOSITORY_URL}/issues"
 DOCUMENTATION_URL = "https://linxira.github.io/linxira-wiki/"
 
