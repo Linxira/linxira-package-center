@@ -102,6 +102,7 @@ def catalog_v3(*, compatible_roots=True) -> dict:
         "release": "2026.07",
         "sources": [
             {"id": "arch", "userOptInRequired": False},
+            {"id": "linxira", "userOptInRequired": False},
             {"id": "aur", "userOptInRequired": True},
         ],
         "categories": categories,
@@ -168,6 +169,53 @@ class PackageCenterTests(unittest.TestCase):
         self.assertEqual(categories[0].id, "dev")
         self.assertEqual(categories[0].applications[0].id, "kate")
         self.assertEqual(categories[0].mode, "multi")
+
+    def test_default_view_accepts_linxira_pacman_and_rejects_unsupported_default_provider(self) -> None:
+        document = catalog_v3()
+        document["applications"].append(
+            application("bio-sdk", "app-web", provider="pacman", source="linxira")
+        )
+        document["categories"][0]["children"].append("bio-sdk")
+        document["bundles"][0]["children"]["optional"].append("bio-sdk")
+        document["applications"].append(
+            application("aur-default", "app-web", provider="aur", source="aur")
+        )
+        document["categories"][0]["children"].append("aur-default")
+        document["bundles"][0]["children"]["optional"].append("aur-default")
+        categories = package_center.load_catalog(self.write_catalog(document))
+        applications = {app.id: app for category in categories for app in category.applications}
+        self.assertIn("bio-sdk", applications)
+        self.assertEqual("linxira", applications["bio-sdk"].source)
+        self.assertTrue(applications["bio-sdk"].selectable)
+        self.assertNotIn("aur-default", applications)
+
+    def test_linxira_selection_uses_derived_provider_and_source_requirements(self) -> None:
+        document = catalog_v3()
+        document["applications"].append(
+            application("bio-sdk", "app-office", provider="pacman", source="linxira")
+        )
+        document["categories"][1]["children"].append("bio-sdk")
+        document["bundles"][1]["children"]["optional"].append("bio-sdk")
+        catalog_path = self.write_catalog(document)
+        backend = package_center.ComponentsBackend(catalog_path, "linxira-components")
+        calls = []
+
+        def fake_run(command, check, capture_output, text):
+            calls.append(command)
+            if command[1] == "plan":
+                selection_path = Path(command[command.index("--selection") + 1])
+                self.assertEqual(
+                    json.loads(selection_path.read_text(encoding="utf-8"))["sourceRequirements"],
+                    ["linxira"],
+                )
+            output_dir = Path(command[command.index("--output-dir") + 1])
+            (output_dir / "request-plan.json").write_text('{"digest":"plan"}', encoding="utf-8")
+            return subprocess.CompletedProcess(command, 0, "ok", "")
+
+        with mock.patch.object(package_center.subprocess, "run", side_effect=fake_run):
+            transaction_dir, _ = backend.create_plan(["bio-sdk"])
+        self.addCleanup(lambda: package_center.shutil.rmtree(transaction_dir, ignore_errors=True))
+        self.assertEqual(calls[0][1], "plan")
 
     def test_catalog_rejects_unsafe_application_ids(self) -> None:
         document = catalog_v3()

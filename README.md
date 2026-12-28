@@ -14,7 +14,8 @@ never constructs package commands or invokes pacman.
 Catalog v3 application categories come only from `categories` entries whose
 `surface` is `applications`; their `children` arrays define the tree and
 `primaryCategory` prevents duplicate projection. The default view contains only
-`reviewed` + `available` + `default` channel Arch/pacman applications. Category
+`reviewed` + `available` + `default` channel pacman applications backed by the
+`arch` or signed `linxira` source. Category
 `selection` may be `multi`, `exclusive`, or `bounded` (with `maxSelected`).
 Catalog v2 remains supported and continues to require `installer: true` and
 `review.status: reviewed`.

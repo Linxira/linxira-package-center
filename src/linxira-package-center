@@ -43,6 +43,7 @@ DEFAULT_PKEXEC = "/usr/bin/pkexec"
 DEFAULT_PENDING_INSTALL_PATH = "/var/lib/linxira/pending-install.json"
 APPLICATION_ID = re.compile(r"^[a-z0-9-]+$")
 PACKAGE_ID = re.compile(r"^[a-z0-9@._+-]+$")
+PACKAGE_CENTER_PACMAN_SOURCES = frozenset({"arch", "linxira"})
 APP_ROLE = Qt.ItemDataRole.UserRole
 CATEGORY_ROLE = Qt.ItemDataRole.UserRole + 1
 APP_VERSION = "0.2.5"
@@ -406,24 +407,6 @@ def load_catalog(path: Path, installed_ids: Iterable[str] | dict[str, str] = ())
         if isinstance(value, dict) and isinstance(value.get("id"), str)
     }
 
-    # 2026-09-22: Linxira 自研软件合成标签 —— source=linxira-operations 的条目
-    # 聚合为独立「Linxira 自研」分类, 不占用安装器通用分类 children。
-    firstparty_ids = {
-        raw["id"]
-        for raw in document["applications"]
-        if isinstance(raw, dict)
-        and raw.get("source") == "linxira-operations"
-        and isinstance(raw.get("id"), str)
-        and APPLICATION_ID.fullmatch(raw["id"])
-    }
-    if firstparty_ids:
-        category_documents.setdefault("linxira-firstparty", {
-            "id": "linxira-firstparty",
-            "name": {"en": "Linxira First-Party", "zh_CN": "Linxira 自研"},
-            "selection": {"mode": "multi"},
-            "order": 1000,
-        })
-
     def add_application(raw: dict[str, Any], primary: str) -> None:
         application_id = raw["id"]
         review = raw.get("review", {})
@@ -442,10 +425,7 @@ def load_catalog(path: Path, installed_ids: Iterable[str] | dict[str, str] = ())
         elif channel == "default":
             if review_status != "reviewed" or status != "available":
                 return
-            if source == "linxira-operations":
-                # 2026-09-22: 自研软件走签名 [linxira] 仓库(builtin provider)
-                pass
-            elif provider != "pacman" or source != "arch":
+            if provider != "pacman" or source not in PACKAGE_CENTER_PACMAN_SOURCES:
                 return
         elif channel == "optional-review":
             if status != "review-channel":
@@ -509,10 +489,6 @@ def load_catalog(path: Path, installed_ids: Iterable[str] | dict[str, str] = ())
                 primary = application_categories[0] if isinstance(application_categories, list) and application_categories else "other"
             add_application(raw, primary)
 
-    for application_id in sorted(firstparty_ids):
-        if application_id in raw_applications and application_id not in grouped:
-            add_application(raw_applications[application_id], "linxira-firstparty")
-
     categories: list[CategoryEntry] = []
     for index, (category_id, applications) in enumerate(grouped.items()):
         raw = category_documents.get(category_id, {"id": category_id})
@@ -569,12 +545,12 @@ def build_v3_selection(document: dict[str, Any], catalog_sha256: str, applicatio
         application = applications[application_id]
         if (
             application.get("provider") != "pacman"
-            or application.get("source") != "arch"
+            or application.get("source") not in PACKAGE_CENTER_PACMAN_SOURCES
             or application.get("review", {}).get("status") != "reviewed"
             or application.get("availability", {}).get("status") != "available"
             or application.get("availability", {}).get("channel") != "default"
         ):
-            raise RuntimeError(f"应用 {application_id} 不属于可安装的 Arch reviewed/default 频道")
+            raise RuntimeError(f"应用 {application_id} 不属于可安装的 Arch/Linxira reviewed/default 频道")
         category_id = application.get("primaryCategory")
         if category_id not in categories:
             raise RuntimeError(f"应用 {application_id} 没有合法的 applications category provenance")
@@ -648,8 +624,8 @@ def build_v3_selection(document: dict[str, Any], catalog_sha256: str, applicatio
             for application_id, selected in sorted(override_states.items())
         ],
         "constraintResults": sorted(constraint_results, key=lambda value: value["bundleId"]),
-        "providerRequirements": ["pacman"],
-        "sourceRequirements": ["arch"],
+        "providerRequirements": sorted({str(applications[item].get("provider")) for item in ids}),
+        "sourceRequirements": sorted({str(applications[item].get("source")) for item in ids}),
     }
 
 
