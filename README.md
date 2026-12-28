@@ -1,6 +1,6 @@
 # Quick System Software Setup
 
-Quick System Software Setup is the curated application setup tool for Linxira OS.
+Quick System Software Setup is the curated application setup tool for Linxira.
 Shelly remains the general-purpose software center.
 
 Current source version: `0.2.1`.
